@@ -1,5 +1,5 @@
 // Garde le jeu utilisable sans réseau. En ligne, la dernière version passe toujours d'abord.
-const CACHE='manche-7110d619',FICHIERS=['./','index.html','manifest.webmanifest','icone-180.png','icone-192.png','icone-512.png'];
+const CACHE='manche-9ec1a0a4',FICHIERS=['./','index.html','manifest.webmanifest','icone-180.png','icone-192.png','icone-512.png'];
 self.addEventListener('install',e=>{self.skipWaiting();e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FICHIERS)))});
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(n=>Promise.all(n.filter(k=>k.startsWith('manche-')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
 self.addEventListener('fetch',e=>{
