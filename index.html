@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Manche, basse et guitare</title>
-<meta name="description" content="Un manche de guitare et de basse sur téléphone : jouer, apprendre huit accords sans barré, se tester au quiz.">
+<meta name="description" content="Un manche de guitare et de basse sur téléphone : jouer, apprendre les accords et les gammes, se tester au quiz.">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icone-192.png">
 <link rel="apple-touch-icon" href="icone-180.png">
@@ -508,6 +508,8 @@ const GAMMES={
   majeure:{nom:'Majeure',aussi:'mode ionien',pas:[0,2,4,5,7,9,11]},
   mineure:{nom:'Mineure',aussi:'mineure naturelle, mode éolien',pas:[0,2,3,5,7,8,10]},
   septieme:{nom:'Septième',aussi:"mode mixolydien, sur un accord de septième",pas:[0,2,4,5,7,9,10]},
+  pentaMajeure:{nom:'Penta majeure',aussi:'la majeure sans quarte ni septième',pas:[0,2,4,7,9]},
+  pentaMineure:{nom:'Penta mineure',aussi:'la mineure sans seconde ni sixte',pas:[0,3,5,7,10]},
   dorien:{nom:'Dorien',aussi:'une mineure avec une sixte majeure',pas:[0,2,3,5,7,9,10]},
   phrygien:{nom:'Phrygien',aussi:'une mineure avec une seconde mineure',pas:[0,1,3,5,7,8,10]},
   lydien:{nom:'Lydien',aussi:'une majeure avec une quarte augmentée',pas:[0,2,4,6,7,9,11]},
@@ -516,8 +518,8 @@ const GAMMES={
 // Nom juste de chaque note : une gamme de sept notes utilise les sept noms, sans répétition (mi majeur a un sol♯, pas un la♭).
 const NATURELLES=['Do','Ré','Mi','Fa','Sol','La','Si'],HAUTEURS=[0,2,4,5,7,9,11];
 function ecrire7(ton,pas){
-  const l=NATURELLES.indexOf(TONS[ton].replace(/[♯♭]/,'')),gamme=pas.length===7;
-  return pas.map((x,k)=>{const n=(l+(gamme?k:2*k))%7,a=((ton+x-HAUTEURS[n]+18)%12+12)%12-6;return NATURELLES[n]+(a>0?'♯':'♭').repeat(Math.abs(a))});
+  const l=NATURELLES.indexOf(TONS[ton].replace(/[♯♭]/,'')),sept=pas.length===7;
+  return pas.map((x,k)=>{const n=(l+(sept?k:parseInt(DEGRES[x].replace(/\D/g,''))-1))%7,a=((ton+x-HAUTEURS[n]+18)%12+12)%12-6;return NATURELLES[n]+(a>0?'♯':'♭').repeat(Math.abs(a))});
 }
 // Toutes les notes d'une fenêtre de cinq cases à partir de la case p, une seule fois chacune, de la plus grave à la plus aiguë.
 function fenetre(ton,pas,p){
@@ -740,7 +742,7 @@ function remplirChoix(){
 }
 function choix(){
   if(I!==INSTRUMENTS[etat.instr]){doigts.clear();voix.forEach((_,i)=>couper(i));I=INSTRUMENTS[etat.instr]||INSTRUMENTS.basse;accorder();dernier=null;$('note').textContent=$('detail').textContent=$('appui').textContent=''}
-  $('tuiles').innerHTML=[['accords','Accords',guitare()?'Apprendre, choisir, quiz':'Note après note, quiz'],['gammes','Gammes','Majeure, mineure, modes'],['libre','Manche libre','Jouer sans consigne']].map(([k,n,t])=>`<button class="tuile" data-va="${k}">${vignette(k)}<span>${n}<small>${t}</small></span></button>`).join('');
+  $('tuiles').innerHTML=[['accords','Accords',guitare()?'Apprendre, choisir, quiz':'Note après note, quiz'],['gammes','Gammes','Majeure, mineure, penta, modes'],['libre','Manche libre','Jouer sans consigne']].map(([k,n,t])=>`<button class="tuile" data-va="${k}">${vignette(k)}<span>${n}<small>${t}</small></span></button>`).join('');
   $('tuiles').querySelectorAll('button').forEach(b=>b.onclick=()=>aller(b.dataset.va));
   cv.setAttribute('aria-label',`Manche de ${etat.instr}. Au clavier, les touches 1 à ${I.midi.length} jouent les cordes à vide : ${I.nom.join(', ')}.`);
   document.querySelectorAll('[data-pour]').forEach(b=>b.hidden=b.dataset.pour!==etat.instr);
