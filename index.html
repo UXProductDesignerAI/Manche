@@ -1,0 +1,634 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Manche, basse et guitare</title>
+<meta name="description" content="Un manche de guitare et de basse sur téléphone : jouer, apprendre huit accords sans barré, se tester au quiz.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icone-192.png">
+<link rel="apple-touch-icon" href="icone-180.png">
+<meta name="theme-color" content="#2a1424">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Manche">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<style>
+:root{color-scheme:dark;--sol:#2a1424;--encre:#fff6ea;--doux:#dcc3cf;--rouge:#c8402b;--erable:#e6bd7e;--sombre:#23101e}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;background:var(--sol);color:var(--encre);font:16px/1.4 "Avenir Next",Avenir,"Segoe UI",system-ui,sans-serif}
+body{position:fixed;inset:0;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+button{font:600 16px/1 inherit;font-family:inherit;color:var(--encre);background:#4a2a41;border:1px solid #a987a0;border-radius:10px;min-height:44px;min-width:44px;padding:0 14px;touch-action:manipulation;cursor:pointer}
+button:focus-visible{outline:3px solid var(--erable);outline-offset:2px}
+button[aria-pressed=true]{background:var(--erable);color:var(--sombre);border-color:var(--erable)}
+button:disabled{opacity:.4}
+button.fort{background:var(--erable);color:var(--sombre);border-color:var(--erable);font-size:18px;min-height:52px;padding:0 28px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#scene{position:absolute;left:0;top:0;transform-origin:0 0;overflow:hidden}
+#decor{position:absolute;top:0;display:block}
+#manche{position:absolute;top:0;touch-action:none;display:block}
+/* Les boutons sont au bout du manche, à la place de la tête : toute la hauteur reste aux cordes. */
+.tete{position:absolute;left:0;top:0;bottom:0;width:var(--tete);padding:8px 3px;display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center;overflow:hidden}
+.tete{padding-left:calc(var(--entete,0px) + 3px)}
+.gaucher .tete{left:auto;right:0;padding-left:3px;padding-right:calc(var(--entete,0px) + 3px)}
+.tete>*{flex:none}.tete button{width:100%;padding:0;font-size:14px}
+.tete button.signe{font-size:22px}
+#lecture{margin-top:auto;display:flex;flex-direction:column;font-size:13px;line-height:1.15}
+#note{font-size:17px;font-weight:700;line-height:1.1}
+#detail,#appui{font-size:13px;color:var(--doux)}
+#depart{font-size:13px;line-height:1.15}
+.volet{position:absolute;inset:0;background:var(--sol);display:flex;gap:28px;align-items:center;padding:16px calc(var(--d,0px) + 24px) 16px calc(var(--g,0px) + 24px);overflow:auto}
+.volet h1,.volet h2{margin:0 0 8px;font-size:32px;line-height:1.05;text-wrap:balance}
+.volet p{margin:0 0 12px;max-width:56ch}
+#accueil{background:linear-gradient(100deg,var(--sol) 0 68%,var(--corps,var(--rouge)) 68%)}
+#accueil>div{width:66%;position:relative;z-index:1}
+#accueil h1{margin-bottom:12px}
+.ligne{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
+#accueil .ligne>span{font-size:14px;color:var(--doux);margin-right:2px}
+#accueil svg{position:absolute;right:0;top:0;height:100%;width:32%}
+#suivi{font-size:13px;line-height:1.15;color:var(--doux)}
+#consigne{margin-top:auto}
+#nom{display:flex;flex-direction:column-reverse;font-size:13px;line-height:1.15}#nom small{font-size:26px;font-weight:700;line-height:1.1;color:#ffd23f}
+#message{position:absolute;left:50%;top:4px;transform:translateX(-50%);padding:3px 12px;border-radius:14px;background:#23101ee6;font-size:15px;font-weight:600;white-space:nowrap;pointer-events:none}#message:empty{display:none}#message.bien{color:#5fe39a}#message.non{color:#ffb3a3}
+/* Quiz : on ne touche pas le manche, les réponses peuvent prendre le bas de l'écran. */
+.tete.quiz,.gaucher .tete.quiz{left:0;right:0;top:auto;width:auto;height:52px;flex-direction:row;padding:0 calc(var(--d,0px) + 12px) 0 calc(var(--g,0px) + 12px)}.gaucher .tete.quiz{flex-direction:row-reverse}
+.tete.quiz button{width:auto;padding:0 10px;font-size:16px}
+#reponses{display:flex;gap:6px;margin-left:auto}#reponses button{padding:0 10px}
+.gaucher #reponses{margin:0 auto 0 0}
+#reponses .juste{background:#45d483;color:#10291b;border-color:#45d483}#reponses .faux{background:#7c2417;border-color:#ffb3a3}
+#accords,#fin{display:block}
+#grille{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}#grille button{min-height:72px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;font-size:18px;line-height:1.1}#grille small{font-size:15px;color:#ffd23f}
+#reglages{display:block}
+#reglages .ligne>span:first-child{flex:0 0 170px;font-weight:600}
+#carte{position:absolute;left:12px;top:50%;transform:translateY(-50%);background:var(--erable);border-radius:3.2mm;color:var(--sombre);padding:14px;font-weight:600}
+#cote{position:absolute;right:10px;top:0;bottom:0;display:flex;flex-direction:column;justify-content:center;gap:10px;width:150px;font-size:14px}
+#cote div{display:flex;gap:8px}#cote div button{flex:1;font-size:22px}
+</style>
+<div id="bords" style="position:absolute;visibility:hidden;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)"></div>
+<main id="scene">
+  <canvas id="decor" aria-hidden="true"></canvas>
+  <canvas id="manche" role="img" tabindex="-1" style="outline:none" aria-label="Manche"></canvas>
+  <div id="barre" class="tete">
+    <button data-menu>Menu</button>
+    <button id="plus" class="signe" aria-label="Monter d'une case">+</button>
+    <span id="depart"></span>
+    <button id="moins" class="signe" aria-label="Descendre d'une case">−</button>
+    <div id="lecture"><span id="note" aria-live="polite"></span><span id="detail"></span><span id="appui"></span></div>
+  </div>
+  <div id="barreAccord" class="tete" hidden>
+    <button data-menu>Menu</button>
+    <button id="passer">Passer</button>
+    <span id="suivi"></span>
+    <div id="reponses" hidden></div>
+    <div id="consigne"><span id="nom" aria-live="polite"></span></div>
+  </div>
+  <div id="message" role="status"></div>
+
+  <section class="volet" id="reglages" hidden aria-label="Réglages">
+    <div class="ligne"><h2 style="margin:0;flex:0 0 170px">Réglages</h2><button data-r="instr" data-v="basse">Basse</button><button data-r="instr" data-v="guitare">Guitare</button><span style="flex:1"></span><button id="fermer">Retour</button></div>
+    <div class="ligne"><span>La corde grattée part</span>
+      <button data-r="attaque" data-v="gratte">quand je gratte</button>
+      <button data-r="attaque" data-v="contact">dès que je touche</button></div>
+    <div class="ligne"><span>Je suis</span>
+      <button data-r="main" data-v="droitier">droitier</button>
+      <button data-r="main" data-v="gaucher">gaucher</button></div>
+    <div class="ligne"><span>Mi grave</span>
+      <button data-r="sens" data-v="bas">en bas</button>
+      <button data-r="sens" data-v="haut">en haut</button></div>
+    <div class="ligne"><span>Écart des cordes</span>
+      <button data-pour="basse" data-r="ecart" data-v="10">10 mm</button>
+      <button data-pour="basse" data-r="ecart" data-v="14.5">14,5 mm</button>
+      <button data-pour="basse" data-r="ecart" data-v="17">17 mm</button>
+      <button data-pour="guitare" data-r="ecartG" data-v="7">7 mm</button>
+      <button data-pour="guitare" data-r="ecartG" data-v="8.8">8,8 mm</button>
+      <button data-pour="guitare" data-r="ecartG" data-v="10.5">10,5 mm</button>
+      <button id="versCarte">Étalonner l'écran</button></div>
+    <p id="mesure" style="max-width:none;font-size:14px;color:var(--doux);margin:0"></p>
+  </section>
+
+  <section class="volet" id="etalon" hidden aria-label="Régler la taille réelle">
+    <div id="carte">Pose une carte bancaire ici, bord gauche contre bord gauche.</div>
+    <div id="cote"><span>Ajuste jusqu'à ce que la longueur soit la même.</span>
+      <div><button id="petit" aria-label="Plus petit">−</button><button id="grand" aria-label="Plus grand">+</button></div>
+      <button id="ok" class="fort" style="padding:0">C'est bon</button></div>
+  </section>
+
+  <section class="volet" id="accords" hidden aria-label="Choisir un accord">
+    <div class="ligne"><h2 style="margin:0;flex:1">Choisir un accord</h2><button data-menu>Menu</button></div>
+    <div id="grille"></div>
+  </section>
+
+  <section class="volet" id="fin" hidden aria-label="Résultat">
+    <h2 id="finTitre"></h2>
+    <p id="finTexte"></p>
+    <div class="ligne"><button class="fort" id="encore">Recommencer</button><button id="autre" style="min-height:52px"></button><button data-menu style="min-height:52px">Menu</button></div>
+  </section>
+
+  <section class="volet" id="accueil" aria-label="Menu">
+    <div>
+      <h1>Manche</h1>
+      <div class="ligne"><button class="fort" id="apprendre">Apprendre les accords</button></div>
+      <div class="ligne"><button id="choisir">Choisir un accord</button><button id="quiz">Quiz</button></div>
+      <div class="ligne"><span>Sans consigne</span><button data-jouer="basse">Basse</button><button data-jouer="guitare">Guitare</button></div>
+      <div class="ligne" style="margin:0"><button data-reglages>Réglages</button></div>
+      <p id="installer" hidden style="font-size:14px;color:var(--doux);margin:10px 0 0">Pour jouer en plein écran : bouton Partager, puis « Sur l'écran d'accueil ».</p>
+    </div>
+    <svg id="dessin" viewBox="0 0 300 300" preserveAspectRatio="xMidYMid slice" aria-hidden="true"></svg>
+  </section>
+</main>
+<script>
+{
+// ---------- Réglages de la maquette ----------
+const R={
+  cases:5,             // cases affichées
+  derniere:17,         // dernière case du manche
+  casesAccord:3,       // cases affichées avec un accord à faire
+  coup:600,            // ms de silence qui séparent deux grattés
+  tete:50,             // pixels pour les boutons au bout du manche
+  teteAccord:62,       // idem quand le nom de l'accord y est écrit
+  bande:52,            // pixels gardés en bas pour les réponses du quiz
+  bord:.095,           // part de la hauteur laissée entre l'écran et les cordes du bord
+  glisse:.012,         // secondes : passage d'une case à l'autre pendant un slide
+  grattage:18,         // mm : largeur de la zone où l'on gratte
+  ecoute:90,           // ms pendant lesquelles l'appui peut encore changer le volume
+  repos:2,             // mm : le doigt est posé sur la corde
+  depart:1.2,          // mm de déplacement avant que la corde parte
+  tapBref:200          // ms : un tapotement bref fait sonner la corde
+};
+// Tout ce qui change d'un instrument à l'autre
+const INSTRUMENTS={
+  basse:{midi:[28,33,38,43],nom:['mi','la','ré','sol'],epaisseur:[2.67,2.16,1.65,1.14], // mm, jeu 105-85-65-45
+    gain:.7,partiels:36,aigu:5000,pente:.75,chute:[.55,.16,.006],
+    vrai:'10 mm au sillet, 14,5 au milieu du manche, 17 au-dessus du micro',
+    corps:['#d24a31','#a92e20'],bois:['#c9995a','#e9c385'],veine:'#8a5a2620',repere:'#35211a'},
+  guitare:{midi:[40,45,50,55,59,64],nom:['mi grave','la','ré','sol','si','mi aigu'],epaisseur:[1.17,.91,.66,.43,.33,.25], // mm, jeu 10-46
+    gain:.36,partiels:40,aigu:9000,pente:.62,chute:[.8,.13,.008],
+    vrai:'7 mm au sillet, 8,8 au milieu du manche, 10,5 au chevalet',
+    corps:['#1f8a8c','#125a66'],bois:['#4a2b1f','#6b4130'],veine:'#1c0d0830',repere:'#efe6d6'}
+};
+let I=INSTRUMENTS.basse;
+const NOTES=['Do','Do dièse','Ré','Mi bémol','Mi','Fa','Fa dièse','Sol','Sol dièse','La','Si bémol','Si'];
+const $=i=>document.getElementById(i), scene=$('scene'), cv=$('manche'), c=cv.getContext('2d'), fond=$('decor');
+const calme=matchMedia('(prefers-reduced-motion:reduce)');
+
+// pxmm : pixels par millimètre. 6,04 = la plupart des iPhone, réglable avec une carte.
+const etat={v:0,attaque:'contact',sens:'bas',pxmm:6.04,debut:1,main:'droitier',ecart:'14.5',ecartG:'10.5',instr:'basse'};
+try{const s=JSON.parse(localStorage.getItem('manche')||'{}');for(const k in etat)if(typeof s[k]===typeof etat[k])etat[k]=s[k];if(etat.v<4)etat.attaque='contact';if(etat.v<5){etat.v=5;etat.ecartG='10.5'}}catch{}
+const garder=()=>{try{localStorage.setItem('manche',JSON.stringify(etat))}catch{}};
+
+// ---------- Son ----------
+let ac,sortie,tampons=[]; const banques={};
+const voix=[null,null,null,null,null,null];
+function fabrique(f0){
+  const sr=ac.sampleRate,n=Math.floor(sr*6),b=ac.createBuffer(1,n,sr),d=b.getChannelData(0);
+  for(let k=1;k<=I.partiels;k++){
+    const f=k*f0*Math.sqrt(1+.00008*k*k); if(f>I.aigu)break;
+    const a=Math.sin(k*Math.PI*.19)*(.35+.65*Math.abs(Math.sin(k*Math.PI*.13)))/Math.pow(k,I.pente);
+    const chute=Math.exp(-(I.chute[0]+I.chute[1]*k+I.chute[2]*k*k)/sr), w=2*Math.PI*f/sr, m=2*Math.cos(w);
+    let y1=0,y2=-Math.sin(w),e=a;
+    for(let i=0;i<n;i++){d[i]+=y1*e;const y=m*y1-y2;y2=y1;y1=y;e*=chute}
+  }
+  for(let i=0,t=0;i<sr*.012;i++){const b=Math.random()*2-1;d[i]+=(b-t)*.55*Math.exp(-i/(sr*.0018));t=b} // bruit du doigt : l'oreille entend l'attaque tout de suite
+  let max=0;for(let i=0;i<n;i++)max=Math.max(max,Math.abs(d[i]));
+  for(let i=0;i<n;i++)d[i]*=.9/max*Math.min(1,(n-i)/(sr*.3));
+  return b;
+}
+// Selon le téléphone, le réglage le plus rapide n'est pas le même : on ouvre les deux et on garde le plus court.
+const retard=a=>((a.baseLatency||0)+(a.outputLatency||0))*1000;
+function moteur(hint){
+  const a=new (window.AudioContext||window.webkitAudioContext)({latencyHint:hint}); a.resume();
+  const chauffe=a.createWaveShaper(),t=new Float32Array(1024),g=a.createGain();
+  for(let i=0;i<1024;i++)t[i]=Math.tanh((i/511.5-1)*2.2);
+  chauffe.curve=t; g.gain.value=.7; g.connect(chauffe).connect(a.destination);
+  // Souffle inaudible en continu : sans lui, certains téléphones rendorment la sortie audio entre deux notes.
+  const b=a.createBuffer(1,a.sampleRate,a.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*.0004;
+  const s=a.createBufferSource();s.buffer=b;s.loop=true;s.connect(a.destination);s.start();
+  return {a,g};
+}
+let bilan='';
+function allumer(){
+  if(ac){if(ac.state!=='running')ac.resume();return}
+  try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch{}
+  const un=moteur('interactive'); ac=un.a;sortie=un.g; accorder();
+  let deux;try{deux=moteur(0)}catch{return}
+  const juger=()=>{
+    const r1=retard(un.a),r2=retard(deux.a),mieux=deux.a.state==='running'&&deux.a.sampleRate===un.a.sampleRate&&r2>0&&r2<r1-1;
+    if(mieux){ac=deux.a;sortie=deux.g;setTimeout(()=>un.a.close(),7000)} // les notes en cours finissent sur l'ancien
+    else deux.a.close();
+    bilan=` Retard annoncé par le téléphone : ${Math.round(mieux?r2:r1)} ms.`;
+  };
+  setTimeout(juger,900);
+}
+function accorder(){ // les sons d'un instrument sont fabriqués une fois, à son premier usage
+  if(ac)tampons=banques[etat.instr]??=I.midi.map(m=>fabrique(440*Math.pow(2,(m-69)/12)));
+}
+const taux=f=>Math.pow(2,f/12);
+function couper(i,tc=.02){
+  const v=voix[i]; if(!v)return; voix[i]=null;
+  const t=v.g.context.currentTime; v.g.gain.cancelScheduledValues(t); v.g.gain.setTargetAtTime(0,t,tc); v.s.stop(t+tc*8);
+}
+function pincer(i,force,ev,f=frette(i)){
+  if(!ac)return; if(ac.state!=='running')ac.resume();
+  couper(i,.004);
+  const s=ac.createBufferSource(),g=ac.createGain();
+  s.buffer=tampons[i]; s.playbackRate.value=taux(f); g.gain.value=force*I.gain/.7; s.connect(g).connect(sortie); s.start();
+  const v=voix[i]={s,g,f,t0:performance.now(),force}; s.onended=()=>{if(voix[i]===v)voix[i]=null};
+  dernier={i,f,page:ev?Math.max(0,performance.now()-ev.timeStamp):0}; reveiller();
+}
+let jeu={type:'libre'},cible=null; // l'accord affiché, s'il y en a un
+let dernier=null; // l'affichage attend l'image suivante, le son passe d'abord
+function ecrire(){
+  const {i,f,page}=dernier; dernier=null;
+  $('note').textContent=NOTES[(I.midi[i]+f)%12];
+  const son=ac?retard(ac):0; let t=`${I.nom[i]} ${f||'à vide'}`;
+  if(page!==undefined){t+=` ${Math.round(page)}+${Math.round(son)} ms`;if(son>110)t='Bluetooth ?'}
+  $('detail').textContent=t;
+}
+
+// ---------- Doigts ----------
+const doigts=new Map(); let aGratte=false,aFrette=false;
+const frette=i=>{let m=0;for(const d of doigts.values())if(d.main==='g'&&d.corde===i)m=Math.max(m,d.case);return m};
+function changer(i,geste,ev,d){ // la main du manche a bougé : 'pose', 'glisse' ou 'leve'
+  const v=voix[i],f=frette(i);
+  if(geste==='glisse'){
+    if(v&&f!==v.f){v.f=f;v.s.playbackRate.setTargetAtTime(taux(f),v.g.context.currentTime,R.glisse);annoncerNote(i,f)}
+    return;
+  }
+  if(!f)return couper(i,.03);                       // plus aucun doigt : la corde s'étouffe
+  if(geste==='pose'&&d.case<f)return;               // doigt posé derrière un autre : rien ne change
+  if(geste==='leve'&&(!v||v.f===f))return;
+  pincer(i,geste==='pose'?volume(d.appui):.55,ev);
+  if(geste==='pose')d.voix=voix[i];
+}
+
+// ---------- Appui ----------
+// Un navigateur ne donne pas la force du doigt. On se sert de la surface de contact, qui grandit
+// quand on appuie, comparée aux derniers appuis du joueur. Si elle ne varie pas, volume fixe.
+const pics=[]; let poses=0;
+function bornes(){
+  if(pics.length<6)return null;
+  const t=[...pics].sort((a,b)=>a-b),bas=t[Math.floor(t.length*.1)],haut=t[Math.floor((t.length-1)*.9)];
+  return haut/bas>1.12?[bas,haut]:null;
+}
+function part(brut){const b=bornes();return b&&brut?Math.max(0,Math.min(1,(brut-b[0])/(b[1]-b[0]))):null}
+const volume=brut=>{const p=part(brut);return p===null?.7:.22+.78*p};
+function direAppui(brut){const p=part(brut);$('appui').textContent=p!==null?`appui ${Math.round(p*100)} %`:poses<6?'':'appui non mesuré'}
+function noter(d){poses++;if(d.pic){pics.push(d.pic);if(pics.length>40)pics.shift()}direAppui(d.pic);d.pic=0}
+const surface=t=>t.force>0&&t.force!==1&&t.force!==.5?t.force*100:Math.max(t.radiusX||0,t.radiusY||0);
+function lireAppui(d,brut){ // la surface grandit juste après le contact : on suit pendant R.ecoute ms
+  if(d.main!=='g'||!brut||performance.now()-d.ne>R.ecoute||brut<=d.pic)return;
+  d.pic=brut;
+  if(d.voix&&voix[d.corde]===d.voix){d.voix.force=volume(brut);d.voix.g.gain.setTargetAtTime(d.voix.force*I.gain/.7,d.voix.g.context.currentTime,.004)}
+}
+const annoncerNote=(i,f)=>{dernier={i,f}};
+
+let L=0,H=0,A=0,cy=0,angle=0,mm=6,xF=0,E=0,nb=5,haut=0,large=0,tete=0;
+const prem=()=>cible?1:etat.debut;
+const ecart=()=>E, guitare=()=>etat.instr==='guitare', demi=()=>(I.midi.length-1)/2, gaucher=()=>etat.main==='gaucher';
+const yc=(i,x)=>cy+(etat.sens==='bas'?demi()-i:i-demi())*ecart(x);
+// Les deux cordes du bord sont plus dures à toucher : elles prennent un peu de la place de leur voisine.
+const loin=(i,y)=>Math.abs(yc(i,0)-y)*(i===0||i===I.midi.length-1?.85:1);
+const proche=(x,y)=>{let k=0;for(let i=1;i<I.midi.length;i++)if(loin(i,y)<loin(k,y))k=i;return k};
+const laCase=x=>prem()+Math.max(0,Math.min(nb-1,Math.floor(x/xF*nb)));
+function lieu(e){ // du point touché vers le repère du manche, sillet à x=0
+  const a=-angle*Math.PI/180,u=e.clientX-innerWidth/2,v=e.clientY-innerHeight/2;
+  const x=u*Math.cos(a)-v*Math.sin(a)+large/2-(gaucher()?0:tete),y=u*Math.sin(a)+v*Math.cos(a)+H/2;
+  return {x:gaucher()?L-x:x,y};
+}
+
+// Deux doigts dans la même case ne tiennent jamais la même corde. Quand l'écran les y met, on répartit tous
+// les doigts de la case sur des cordes différentes, dans l'ordre, au plus près de leur position.
+function repartir(neuf,e){
+  const g=[...doigts.values()].filter(d=>d.main==='g'&&d.case===neuf.case);
+  if(!g.some(d=>d!==neuf&&d.corde===neuf.corde))return;
+  g.sort((a,b)=>a.y0-b.y0);
+  const cordes=I.midi.map((_,i)=>i).sort((a,b)=>yc(a,0)-yc(b,0));
+  let mieux=null,cout=Infinity;
+  (function essaie(k,de,choix,c){
+    if(c>=cout)return; if(k===g.length){cout=c;mieux=choix;return}
+    for(let j=de;j<cordes.length;j++)essaie(k+1,j+1,[...choix,cordes[j]],c+(yc(cordes[j],0)-g[k].y0)**2);
+  })(0,0,[],0);
+  if(!mieux)return;
+  const bouges=[]; g.forEach((d,k)=>{if(d.corde!==mieux[k]){if(d!==neuf)bouges.push([d,d.corde]);d.corde=mieux[k]}});
+  for(const[,avant]of bouges)if(!frette(avant))couper(avant,.01);
+  for(const[d]of bouges)changer(d.corde,'pose',e,d);
+}
+// Avec un accord à faire, un doigt posé entre deux cordes prend celle de l'accord si elle est encore libre.
+function aimant(i,k,y){
+  if(!cible||jeu.type==='quiz')return i;
+  let m=i,d=E*.8;cible.cases.forEach((t,j)=>{const l=Math.abs(yc(j,0)-y);if(t===k&&l<d&&![...doigts.values()].some(o=>o.main==='g'&&o.corde===j&&o.case===k)){m=j;d=l}});
+  return m;
+}
+function gratter(i,force,e){pincer(i,force,e);ecouter(i)}
+function pose(e){
+  if(!ac)return; const {x,y}=lieu(e);let i=proche(x,y);const dist=Math.abs(yc(i,x)-y);
+  if(y>A+14)return;
+  if(x<xF){
+    i=aimant(i,laCase(x),y);
+    const d={main:'g',y0:y,corde:i,case:laCase(x),ne:performance.now(),appui:e.brut||0,pic:e.brut||0,voix:null};
+    doigts.set(e.pointerId,d); aFrette=true; repartir(d,e); changer(d.corde,'pose',e,d); setTimeout(()=>noter(d),R.ecoute+10);
+  }else{
+    const d={main:'d',x,y,t:e.timeStamp,t0:e.timeStamp,repos:null,bloque:null}; doigts.set(e.pointerId,d);
+    if(etat.attaque==='contact'){gratter(i,.8,e);d.bloque=i;aGratte=true}
+    else if(dist<R.repos*mm){d.repos=i;couper(i,.015)}
+  }
+  reveiller();
+}
+function bouge(e){
+  const d=doigts.get(e.pointerId); if(!d)return; const {x,y}=lieu(e);
+  if(d.main==='g'){d.y0=y;lireAppui(d,e.brut); // slide : on change de case une fois la frette franchie de 8 %, pour ne pas trembler dessus
+    const n=laCase(x),cw=xF/nb,k=d.case-prem(),hors=x<(k-.08)*cw||x>(k+1.08)*cw;
+    if(n!==d.case&&hors){d.case=n;changer(d.corde,'glisse',e);reveiller()}return}
+  aGratte=true; const v=Math.abs(y-d.y)/mm/Math.max(1,e.timeStamp-d.t), force=.35+.65*Math.min(1,v/.4);
+  if(d.repos!==null){
+    if(Math.abs(y-yc(d.repos,x))>R.depart*mm){gratter(d.repos,force,e);d.bloque=d.repos;d.repos=null}
+    else{d.t=e.timeStamp;return}
+  }
+  if(d.bloque!==null&&Math.abs(y-yc(d.bloque,x))>1.5*mm){const b=d.bloque;d.bloque=null;d.y=y>yc(b,x)?Math.max(d.y,yc(b,x)+.1):Math.min(d.y,yc(b,x)-.1)}
+  const passees=I.midi.map((_,i)=>i).filter(i=>i!==d.bloque&&(d.y-yc(i,x))*(y-yc(i,x))<0);
+  if(y<d.y===(yc(0,x)<yc(1,x)))passees.reverse();
+  for(const i of passees){gratter(i,force,e);d.bloque=i}
+  d.x=x;d.y=y;d.t=e.timeStamp;
+}
+function leve(e){
+  const d=doigts.get(e.pointerId); if(!d)return; doigts.delete(e.pointerId);
+  if(d.main==='g')changer(d.corde,'leve',e);
+  else if(!e.annule&&d.repos!==null&&e.timeStamp-d.t0<R.tapBref)gratter(d.repos,.55,e);
+  reveiller();
+}
+// Au doigt, on écoute touchstart : c'est le premier évènement que le navigateur envoie. Les évènements pointeur servent à la souris.
+const parDoigt=(type,action,annule)=>cv.addEventListener(type,e=>{e.preventDefault();
+  for(const t of e.changedTouches)action({pointerId:'d'+t.identifier,clientX:t.clientX,clientY:t.clientY,timeStamp:e.timeStamp,brut:surface(t),annule});
+},{passive:false});
+parDoigt('touchstart',pose);parDoigt('touchmove',bouge);parDoigt('touchend',leve);parDoigt('touchcancel',leve,true);
+const souris=(type,action)=>cv.addEventListener(type,e=>{if(e.pointerType!=='touch'&&!(type==='pointerdown'&&e.button))action(e)});
+souris('pointerdown',e=>{try{cv.setPointerCapture(e.pointerId)}catch{}pose(e)});souris('pointermove',bouge);souris('pointerup',leve);souris('pointercancel',leve);
+addEventListener('contextmenu',e=>e.preventDefault());
+addEventListener('keydown',e=>{const i='123456'.indexOf(e.key);if(i>=0&&i<I.midi.length&&!e.repeat&&ac&&!volet)gratter(i,.8,e);if(e.key==='Escape'&&volet&&volet!=='accueil')volet==='reglages'?montrer(retour):menu()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&ac){doigts.clear();voix.forEach((_,i)=>couper(i))}});
+
+// ---------- Dessin ----------
+const tourne=()=>window.orientation??screen.orientation?.angle??0;
+// Encoches et barres du téléphone, quand la page occupe tout l'écran.
+const bords=()=>{const c=getComputedStyle($('bords'));return['Top','Right','Bottom','Left'].map(k=>parseFloat(c['padding'+k])||0)};
+function mesurer(){
+  const W=innerWidth,V=innerHeight,doigt=matchMedia('(pointer:coarse)').matches;
+  // Référence : le téléphone tenu droit. La tête du manche est toujours en haut du téléphone, la zone à gratter en bas.
+  // Si le système tourne la page, on la tourne dans l'autre sens pour que rien ne bouge dans la main.
+  angle=0;
+  if(doigt){
+    angle=(gaucher()?270:90)-tourne();
+    if((Math.abs(angle)%180===90)!==(V>W))angle+=90;
+    angle=(angle%360+360)%360;
+  }
+  large=Math.max(W,V);H=Math.min(W,V);
+  if(!doigt){large=Math.min(W,1040);H=Math.min(V,440)}
+  const quiz=jeu.type==='quiz';tete=quiz?0:cible?R.teteAccord:R.tete;
+  const [h,d,b,g0]=bords(),[ga,dr]={0:[g0,d],90:[h,b],180:[d,g0],270:[b,h]}[angle],enTete=gaucher()?dr:ga,enPied=gaucher()?ga:dr;
+  tete+=enTete;L=large-tete;
+  scene.style.setProperty('--entete',enTete+'px');scene.style.setProperty('--g',ga+'px');scene.style.setProperty('--d',dr+'px');
+  scene.style.setProperty('--tete',tete+'px');for(const k of[fond,cv]){k.style.left=(gaucher()?0:tete)+'px';k.style.width=L+'px';k.style.height=H+'px'}
+  scene.style.width=large+'px';scene.style.height=H+'px';
+  scene.style.transform=`translate(${W/2}px,${V/2}px) rotate(${angle}deg) translate(${-large/2}px,${-H/2}px)`;
+  scene.classList.toggle('gaucher',gaucher());
+  mm=etat.pxmm; nb=cible?R.casesAccord:R.cases; xF=L-Math.min((R.grattage+(cible?5:0))*mm+enPied*.6,L*.28); A=H-(quiz?R.bande:0); haut=A*R.bord;
+  const voulu=+(guitare()?etat.ecartG:etat.ecart)*mm; E=Math.min(voulu,(A-2*haut)/(I.midi.length-1));
+  cy=A/2;
+  etat.debut=Math.min(etat.debut,R.derniere+1-R.cases);
+  const p=Math.min(2,devicePixelRatio||1); cv.width=L*p;cv.height=H*p;
+  fond.width=cv.width;fond.height=cv.height;
+  const g=fond.getContext('2d');g.scale(p,p);c.setTransform(p,0,0,p,0,0);if(gaucher()){g.translate(L,0);g.scale(-1,1)}decor(g);
+  $('depart').textContent=`cases ${etat.debut} à ${etat.debut+R.cases-1}`;
+  $('moins').disabled=etat.debut<=1;$('plus').disabled=etat.debut+nb>R.derniere;
+  const dit=v=>(v/mm).toFixed(1).replace('.',',');
+  $('mesure').textContent=`Évite le Bluetooth, il retarde le son.${bilan} Écart affiché : ${dit(E)} mm`+(E<voulu-1?`, le maximum sur cet écran.`:`.`)+` Une vraie ${etat.instr} a ${I.vrai}.`;
+  $('carte').style.width=85.6*mm+'px';$('carte').style.height=54*mm+'px';
+  peindre();
+}
+function decor(g){
+  g.fillStyle='#2a1424';g.fillRect(0,0,L,H);
+  // corps
+  const d=g.createLinearGradient(xF,0,L,H);d.addColorStop(0,I.corps[0]);d.addColorStop(1,I.corps[1]);
+  g.fillStyle=d;g.fillRect(xF,0,L-xF,A);
+  // touche en érable
+  const hy=cy-demi()*E-haut*.92,hh=2*(demi()*E+haut*.92);
+  const t=g.createLinearGradient(0,0,0,A);t.addColorStop(.1,I.bois[0]);t.addColorStop(.5,I.bois[1]);t.addColorStop(.9,I.bois[0]);
+  g.fillStyle='#0005';g.fillRect(0,hy-3,xF+4,hh+6);g.fillStyle=t;g.fillRect(0,hy,xF,hh);
+  g.save();g.beginPath();g.rect(0,hy,xF,hh);g.clip();
+  g.strokeStyle=I.veine;for(let k=0;k<46;k++){const y=A*k/46;g.lineWidth=.6+(k*7%5)*.35;g.beginPath();g.moveTo(0,y);g.bezierCurveTo(xF*.3,y+(k*13%9)-4,xF*.7,y-(k*11%9)+4,xF,y+(k*5%7)-3);g.stroke()}
+  g.restore();
+  const cw=xF/nb;
+  for(let k=0;k<nb;k++){
+    const n=prem()+k,cx=(k+.5)*cw;g.fillStyle=I.repere;
+    const pt=y=>{g.beginPath();g.arc(cx,y,1.9*mm,0,7);g.fill()};
+    if([3,5,7,9,15,17].includes(n))pt(cy); if(n===12){pt(cy-ecart(cx));pt(cy+ecart(cx))}
+  }
+  for(let k=0;k<=nb;k++){
+    const x=k*cw,s=k===0&&prem()===1,w=s?2.6*mm:1.6*mm;
+    const q=g.createLinearGradient(x-w/2,0,x+w/2,0);
+    if(s){q.addColorStop(0,'#fffaf0');q.addColorStop(1,'#d8cdb8')}else{q.addColorStop(0,'#77706c');q.addColorStop(.4,'#fff');q.addColorStop(1,'#6d6663')}
+    g.fillStyle=q;g.fillRect(k===0?0:x-w/2,hy,w,hh);
+  }
+  // micro
+  const px=xF+(L-xF)*.52,pl=5.5*mm,ph=demi()*E+haut*.7;
+  g.fillStyle='#1a1216';g.beginPath();g.roundRect(px-pl,cy-ph,pl*2,ph*2,2*mm);g.fill();
+  g.fillStyle='#8d8688';for(let i=0;i<I.midi.length;i++)for(const s of guitare()?[0]:[-1,1]){g.beginPath();g.arc(px+s*2.4*mm,yc(i,px),1.3*mm,0,7);g.fill()}
+}
+let image=0;
+function reveiller(){if(!image)image=requestAnimationFrame(()=>{image=0;peindre();if(dernier)ecrire();if(voix.some(Boolean))reveiller()})}
+function peindre(){
+  const t=performance.now(),cw=xF/nb;
+  c.clearRect(0,0,L,H);c.save();if(gaucher()){c.translate(L,0);c.scale(-1,1)}
+  if(cible)montrerAccord(cw);
+  else if(!aFrette)mot('pose et glisse ici',xF*.25);if(!aGratte&&!cible)mot('gratte ici',xF+(L-xF)*.52);
+  for(const d of doigts.values())if(d.main==='g'&&!(cible&&cible.cases[d.corde]===d.case)){ // toute la case s'allume : le doigt cache le point
+    const k=d.case-prem(),a=k*cw,b=a+cw,h=ecart(a+cw/2)*.46;c.fillStyle='#c8402bcc';
+    c.beginPath();c.roundRect(a+3,yc(d.corde,a+cw/2)-h,cw-6,h*2,8);c.fill();
+  }
+  for(let i=0;i<I.midi.length;i++){
+    const v=voix[i],e=Math.max(1.6,I.epaisseur[i]*mm),f=frette(i),xa=f?(f-prem()+1)*cw:0;
+    const age=v?t-v.t0:0,amp=v&&!calme.matches?v.force*2.1*mm*Math.exp(-age/900)*Math.cos(age*.11):0;
+    const trait=(dy,w,s)=>{c.strokeStyle=s;c.lineWidth=w;c.beginPath();c.moveTo(0,yc(i,0)+dy);c.lineTo(xa,yc(i,xa)+dy);
+      if(Math.abs(amp)>.2){const xm=(xa+L*1.15)/2;c.quadraticCurveTo(xm,yc(i,xm)+dy+amp*2,L*1.15,yc(i,L*1.15)+dy)}else c.lineTo(L,yc(i,L)+dy);c.stroke()};
+    trait(e*.7,e,'#1a0d1455');trait(0,e,v?'#fff':'#8f898a');trait(-e*.12,e*.55,v?'#fff3c9':'#dcd7d2');
+    if(!v&&e>6){c.setLineDash([1,2]);trait(0,e*.9,'#5c555766');c.setLineDash([])}
+  }
+  if(cible)reperes(cw);
+  c.restore();
+}
+function mot(s,x){c.save();if(gaucher()){c.translate(2*x,0);c.scale(-1,1)}c.fillStyle='#23101e';c.font='600 15px "Avenir Next",system-ui,sans-serif';c.textAlign='center';c.textBaseline='middle';
+  const w=c.measureText(s).width+20;c.fillStyle='#fff6ea';c.beginPath();c.roundRect(x-w/2,cy-14,w,28,14);c.fill();c.fillStyle='#23101e';c.fillText(s,x,cy+1);c.restore()}
+
+// ---------- Accords ----------
+// cases : du mi grave au mi aigu. 0 = corde à vide, -1 = corde qu'on ne joue pas. doigts : 1 index, 2 majeur, 3 annulaire.
+const ACCORDS=[
+  {nom:'Mi mineur',lettre:'Em',cases:[0,2,2,0,0,0],doigts:[0,2,3,0,0,0]},
+  {nom:'Mi majeur',lettre:'E',cases:[0,2,2,1,0,0],doigts:[0,2,3,1,0,0]},
+  {nom:'La mineur',lettre:'Am',cases:[-1,0,2,2,1,0],doigts:[0,0,2,3,1,0]},
+  {nom:'La majeur',lettre:'A',cases:[-1,0,2,2,2,0],doigts:[0,0,1,2,3,0]},
+  {nom:'Ré majeur',lettre:'D',cases:[-1,-1,0,2,3,2],doigts:[0,0,0,1,3,2]},
+  {nom:'Ré mineur',lettre:'Dm',cases:[-1,-1,0,2,3,1],doigts:[0,0,0,2,3,1]},
+  {nom:'Do majeur',lettre:'C',cases:[-1,3,2,0,1,0],doigts:[0,3,2,0,1,0]},
+  {nom:'Sol majeur',lettre:'G',cases:[3,2,0,0,0,3],doigts:[2,1,0,0,0,3]}
+];
+const QUESTIONS=10;
+let minuteurs=[];
+const plusTard=(f,ms)=>minuteurs.push(setTimeout(f,ms));
+const arreter=()=>{minuteurs.forEach(clearTimeout);minuteurs=[];clearTimeout(coup.fin)};
+const coup={t:0,cordes:new Map(),fin:0};
+function dire(texte,ton){$('message').textContent=texte;$('message').className=ton||''}
+const nomCorde=i=>`corde de ${I.nom[i]}`;
+
+function commencer(type,accord){
+  allumer();
+  if(matchMedia('(pointer:coarse)').matches&&document.fullscreenEnabled&&!document.fullscreenElement)document.documentElement.requestFullscreen({navigationUI:'hide'}).catch(()=>{});
+  arreter();doigts.clear();voix.forEach((_,i)=>couper(i));
+  if(type!=='libre')etat.instr='guitare'; garder();
+  jeu={type,k:0,reussis:0,score:0,rates:[],suite:[],pause:false}; cible=null;
+  if(type==='apprendre')proposer(ACCORDS[0]);
+  if(type==='choisi')proposer(accord);
+  if(type==='quiz'){ // les accords sont mélangés, jamais deux fois le même à la suite
+    while(jeu.suite.length<QUESTIONS){const t=melanger([...ACCORDS]);if(t[0]===jeu.suite.at(-1))t.push(t.shift());jeu.suite.push(...t)}
+    jeu.suite.length=QUESTIONS; question();
+  }
+  choix();mesurer();montrer(null);
+}
+function proposer(a){
+  cible=a;jeu.pause=false;coup.cordes.clear();
+  $('nom').innerHTML=`${a.nom} <small>${a.lettre}</small>`;
+  $('suivi').textContent=jeu.type==='apprendre'?`${jeu.k+1} sur ${ACCORDS.length}`:jeu.reussis?`Réussi ${jeu.reussis} fois`:'';
+  $('passer').textContent=jeu.type==='apprendre'?'Passer':'Changer';
+  dire(jeu.reussis+jeu.k?'':'Pose les doigts, puis gratte');reveiller();
+}
+// Une corde vient d'être grattée par la main droite. Les cordes grattées à la suite forment un coup.
+function ecouter(i){
+  if(!cible||jeu.type==='quiz'||jeu.pause)return;
+  const t=performance.now(); if(t-coup.t>R.coup)coup.cordes.clear();
+  coup.t=t; coup.cordes.set(i,frette(i)); clearTimeout(coup.fin);
+  if(cible.cases.every((k,j)=>k<0?!coup.cordes.has(j):coup.cordes.get(j)===k))return reussir();
+  coup.fin=setTimeout(critiquer,R.coup);
+}
+function critiquer(){ // une seule correction à la fois, la plus utile d'abord
+  const faux=[],trop=[],manque=[];
+  cible.cases.forEach((k,j)=>{const g=coup.cordes.get(j);if(k<0){if(g!==undefined)trop.push(j)}else if(g===undefined)manque.push(j);else if(g!==k)faux.push(j)});
+  if(faux.length){const j=faux[0],k=cible.cases[j];dire(`C${nomCorde(j).slice(1)} : ${k?`appuie en case ${k}`:'laisse-la à vide'}`,'non')}
+  else if(trop.length)dire(`Ne gratte pas la ${nomCorde(trop[0])}`,'non');
+  else if(manque.length>2)dire(`Gratte les ${cible.cases.filter(k=>k>=0).length} cordes d'un coup`,'non');
+  else dire(`Il manque la ${nomCorde(manque[0])}`,'non');
+  coup.cordes.clear();reveiller();
+}
+function reussir(){
+  jeu.pause=true;jeu.reussis++;dire("C'est ça !",'bien');reveiller();
+  plusTard(()=>{
+    if(jeu.type==='choisi')return proposer(cible);
+    avancer();
+  },1100);
+}
+function avancer(){
+  jeu.k++; if(jeu.k<ACCORDS.length)return proposer(ACCORDS[jeu.k]);
+  finir(`${jeu.reussis} accord${jeu.reussis>1?'s':''} réussi${jeu.reussis>1?'s':''} sur ${ACCORDS.length}`,jeu.reussis===ACCORDS.length?'Tu les as tous joués. Essaie de les reconnaître dans le quiz.':'Tu peux reprendre ceux que tu as passés avec « Choisir un accord ».',['Quiz',()=>commencer('quiz')]);
+}
+const melanger=t=>{for(let i=t.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[t[i],t[j]]=[t[j],t[i]]}return t};
+function question(){
+  cible=jeu.suite[jeu.k];jeu.pause=false;dire('');
+  $('suivi').textContent=`${jeu.k+1} sur ${QUESTIONS}`;
+  const frere=ACCORDS.find(a=>a!==cible&&a.nom.split(' ')[0]===cible.nom.split(' ')[0]); // même note, majeur contre mineur : le piège utile
+  const autres=melanger(ACCORDS.filter(a=>a!==cible&&a!==frere)).slice(0,frere?2:3);
+  const b=$('reponses');b.innerHTML='';
+  for(const a of melanger([cible,...(frere?[frere]:[]),...autres])){
+    const x=document.createElement('button');x.textContent=a.nom;x.onclick=()=>repondre(a,x);b.append(x);
+  }
+  plusTard(()=>egrener(cible),350);reveiller();
+}
+function repondre(a,x){
+  if(jeu.pause)return;jeu.pause=true;const juste=a===cible;
+  for(const b of $('reponses').children){if(b.textContent===cible.nom){b.classList.add('juste');b.textContent='✓ '+b.textContent}b.disabled=b!==x&&!b.classList.contains('juste')}
+  if(juste)jeu.score++;else{x.classList.add('faux');x.textContent='✕ '+x.textContent;jeu.rates.push(cible)}
+  reveiller();
+  plusTard(()=>{
+    jeu.k++; if(jeu.k<QUESTIONS)return question();
+    const r=[...new Set(jeu.rates)].map(a=>a.nom.toLowerCase());
+    finir(`${jeu.score} sur ${QUESTIONS}`,r.length?`À revoir : ${r.join(', ')}.`:'Aucune erreur.',['Apprendre les accords',()=>commencer('apprendre')]);
+  },juste?900:2400);
+}
+function egrener(a){a.cases.forEach((k,i)=>{if(k>=0)plusTard(()=>pincer(i,.7,null,k),i*45)})}
+function finir(titre,texte,[nom,suite]){
+  const type=jeu.type;arreter();dire('');
+  $('finTitre').textContent=titre;$('finTexte').textContent=texte;$('autre').textContent=nom;$('autre').onclick=suite;$('encore').onclick=()=>commencer(type);
+  montrer('fin');
+}
+function menu(){arreter();dire('');doigts.clear();voix.forEach((_,i)=>couper(i));jeu={type:'libre'};cible=null;mesurer();montrer('accueil')}
+
+const JAUNE='#ffd23f',VERT='#45d483';
+function ecrit(s,x,y,taille,couleur){c.save();if(gaucher()){c.translate(2*x,0);c.scale(-1,1)}c.fillStyle=couleur;c.font=`700 ${taille}px "Avenir Next",system-ui,sans-serif`;c.textAlign='center';c.textBaseline='middle';c.fillText(s,x,y+1);c.restore()}
+function montrerAccord(cw){ // les cases à tenir : jaunes à faire, vertes quand le doigt y est
+  cible.cases.forEach((k,i)=>{
+    if(k<1)return; const a=(k-1)*cw,h=E*.45,ok=frette(i)===k;
+    c.fillStyle=ok?VERT:JAUNE;c.beginPath();c.roundRect(a+6,yc(i,0)-h,cw-10,h*2,10);c.fill();
+  });
+}
+function reperes(cw){ // par-dessus les cordes : numéros des doigts, cordes à vide et cordes interdites
+  const taille=Math.min(20,E*.5),r=Math.min(13,E*.36);
+  cible.cases.forEach((k,i)=>{
+    const y=yc(i,0),jouee=coup.cordes.has(i)&&jeu.type!=='quiz';
+    if(k>0){
+      for(const x of[(k-1)*cw+r+12,k*cw-r-10]){ // aux deux bouts : le doigt en cache un, pas l'autre
+        const ok=frette(i)===k;c.fillStyle='#23101e';c.beginPath();c.arc(x,y,r,0,7);c.fill();ecrit(ok?'✓':cible.doigts[i],x,y,taille,ok?VERT:JAUNE)}
+    }
+    const x=xF+r+5;
+    c.fillStyle=k<0?'#23101e':jouee?VERT:JAUNE;c.beginPath();c.arc(x,y,r*(k<0?1:.72),0,7);c.fill();
+    if(k<0)ecrit('✕',x,y,taille,'#ff9c8a');
+  });
+}
+
+// ---------- Volets et boutons ----------
+let volet='accueil';
+function montrer(v){
+  volet=v;for(const i of['accueil','reglages','etalon','accords','fin'])$(i).hidden=i!==v;
+  const accord=jeu.type!=='libre',quiz=jeu.type==='quiz';
+  $('barreAccord').classList.toggle('quiz',quiz);$('message').hidden=!!v;
+  $('barre').hidden=accord;$('barreAccord').hidden=!accord;
+  $('passer').hidden=$('consigne').hidden=quiz;$('reponses').hidden=!quiz;
+  for(const i of['barre','barreAccord','manche'])$(i).inert=!!v;
+  const b=v?$({accueil:'apprendre',reglages:'fermer',etalon:'ok',fin:'encore'}[v])||$('grille').firstElementChild:cv;b?.focus({preventScroll:true});
+}
+function choix(){
+  if(I!==INSTRUMENTS[etat.instr]){doigts.clear();voix.forEach((_,i)=>couper(i));I=INSTRUMENTS[etat.instr]||INSTRUMENTS.basse;accorder();dernier=null;$('note').textContent=$('detail').textContent=$('appui').textContent=''}
+  scene.style.setProperty('--corps',I.corps[0]);
+  const n=I.midi.length,ys=I.midi.map((_,i)=>48+206*i/(n-1)),ep=i=>guitare()?2+i*.9:4+i*2;
+  $('dessin').innerHTML=`<g stroke="#23101e" stroke-opacity=".4">${ys.map((y,i)=>`<path d="M0 ${y+7}H300" stroke-width="${ep(i)+2}"/>`).join('')}</g><rect x="150" y="14" width="62" height="272" rx="12" fill="#1a1216"/><g fill="#8d8688">${ys.map(y=>`<circle cx="181" cy="${y}" r="7"/>`).join('')}</g><g stroke="#efe6da">${ys.map((y,i)=>`<path d="M0 ${y}H300" stroke-width="${ep(i)}"/>`).join('')}</g>`;
+  cv.setAttribute('aria-label',`Manche de ${etat.instr}. Au clavier, les touches 1 à ${I.midi.length} jouent les cordes à vide : ${I.nom.join(', ')}.`);
+  document.querySelectorAll('[data-pour]').forEach(b=>b.hidden=b.dataset.pour!==etat.instr);
+  document.querySelectorAll('[data-r]').forEach(b=>b.setAttribute('aria-pressed',etat[b.dataset.r]===b.dataset.v))}
+document.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>{etat[b.dataset.r]=b.dataset.v;garder();choix();mesurer()});
+document.querySelectorAll('[data-jouer]').forEach(b=>b.onclick=()=>{etat.instr=b.dataset.jouer;commencer('libre')});
+document.querySelectorAll('[data-menu]').forEach(b=>b.onclick=menu);
+let retour=null;const regler=d=>{retour=d;mesurer();montrer('reglages')};
+document.querySelector('[data-reglages]').onclick=()=>regler('accueil');$('fermer').onclick=()=>montrer(retour);
+$('apprendre').onclick=()=>commencer('apprendre');$('quiz').onclick=()=>commencer('quiz');$('choisir').onclick=()=>montrer('accords');
+$('passer').onclick=()=>{if(jeu.type==='choisi'){arreter();montrer('accords')}else{arreter();avancer()}};
+$('grille').innerHTML=ACCORDS.map((a,k)=>`<button data-k="${k}">${a.nom}<small>${a.lettre}</small></button>`).join('');
+for(const b of $('grille').children)b.onclick=()=>commencer('choisi',ACCORDS[b.dataset.k]);
+$('versCarte').onclick=()=>montrer('etalon');$('ok').onclick=()=>montrer('reglages');
+const bouger=n=>{etat.debut=Math.max(1,Math.min(R.derniere+1-nb,etat.debut+n));garder();mesurer()};
+$('moins').onclick=()=>bouger(-1);$('plus').onclick=()=>bouger(1);
+for(const[id,s]of[['petit',-1],['grand',1]]){ // un appui long continue d'ajuster
+  let r,long;const pas=()=>{etat.pxmm=Math.max(3.4,Math.min(9,+(etat.pxmm+s*.02).toFixed(2)));garder();mesurer()};
+  const b=$(id),fin=()=>clearInterval(r);
+  b.onpointerdown=()=>{long=false;clearInterval(r);const t=performance.now();r=setInterval(()=>{if(performance.now()-t>300){long=true;pas()}},40)};
+  b.onpointerup=b.onpointerleave=b.onpointercancel=fin;b.onclick=()=>{if(!long)pas()};
+}
+const refaire=()=>{doigts.clear();mesurer()};
+addEventListener('resize',refaire);addEventListener('orientationchange',refaire);screen.orientation?.addEventListener?.('change',refaire);
+$('installer').hidden=!(self===top&&/iPhone/.test(navigator.userAgent)&&!navigator.standalone);
+choix();mesurer();montrer('accueil');
+}
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script>
+</body>
+</html>
